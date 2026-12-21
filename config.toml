@@ -1,0 +1,56 @@
+[athlete]
+swim_css_sec_per_100 = 110   # drempeltempo zwemmen in sec/100m (1:50)
+
+[plan]
+start = "2026-12-21"
+horizon_weeks = 2
+
+[[races]]
+name = "Maasmarathon"
+date = "2027-05-02"
+priority = "B"
+
+[[races]]
+name = "Kwarttriatlon Damme"
+date = "2027-05-30"
+priority = "C"
+
+[[races]]
+name = "Kwarttriatlon Brugge"
+date = "2027-06-19"
+priority = "C"
+
+[[races]]
+name = "Halve triatlon Gravelines"
+date = "2027-06-27"
+priority = "A"
+
+[[sessions]]
+day = "tue"
+sport = "swim"
+kind = "endurance"
+minutes = 45
+
+[[sessions]]
+day = "wed"
+sport = "bike"
+kind = "key"
+minutes = 75
+
+[[sessions]]
+day = "thu"
+sport = "run"
+kind = "quality"
+minutes = 55
+
+[[sessions]]
+day = "sat"
+sport = "bike"
+kind = "long"
+minutes = 150
+
+[[sessions]]
+day = "sun"
+sport = "run"
+kind = "long"
+minutes = 80
