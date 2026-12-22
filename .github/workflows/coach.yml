@@ -1,8 +1,11 @@
 name: coach
 on:
   schedule:
-    - cron: "35 19 * * *"
+    - cron: "30 4 * * *"
+    - cron: "30 5 * * *"
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -12,6 +15,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python coach.py --push
+      - run: python coach.py --push --dashboard docs/index.html ${{ github.event_name == 'schedule' && '--local-hours 6,7' || '' }}
         env:
           INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
+      - run: |
+          git config user.name "coach-bot"
+          git config user.email "coach-bot@users.noreply.github.com"
+          git add docs/index.html
+          git diff --cached --quiet || (git commit -m "Dashboard bijgewerkt" && git push)
