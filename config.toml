@@ -54,3 +54,6 @@ day = "sun"
 sport = "run"
 kind = "long"
 minutes = 80
+
+[dashboard]
+include_health = false
