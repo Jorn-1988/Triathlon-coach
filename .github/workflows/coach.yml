@@ -4,6 +4,22 @@ on:
     - cron: "30 4 * * *"
     - cron: "30 5 * * *"
   workflow_dispatch:
+    inputs:
+      unavailable:
+        description: "Niet beschikbaar (JJJJ-MM-DD, met komma)"
+        required: false
+      max_hours:
+        description: "Maximaal aantal trainingsuren"
+        required: false
+      week:
+        description: "Voor welke week geldt het maximum"
+        type: choice
+        options: ["deze week", "volgende week"]
+        default: "deze week"
+      reset:
+        description: "Wis alle aanpassingen"
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -18,8 +34,13 @@ jobs:
       - run: python coach.py --push --dashboard docs/index.html ${{ github.event_name == 'schedule' && '--local-hours 6,7' || '' }}
         env:
           INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
+          UNAVAILABLE: ${{ github.event.inputs.unavailable }}
+          MAX_HOURS: ${{ github.event.inputs.max_hours }}
+          WEEK: ${{ github.event.inputs.week }}
+          RESET_OVERRIDES: ${{ github.event.inputs.reset }}
       - run: |
           git config user.name "coach-bot"
           git config user.email "coach-bot@users.noreply.github.com"
           git add docs/index.html
-          git diff --cached --quiet || (git commit -m "Dashboard bijgewerkt" && git push)
+          [ -f overrides.json ] && git add overrides.json
+          git diff --cached --quiet || (git commit -m "Bijgewerkt" && git push)
