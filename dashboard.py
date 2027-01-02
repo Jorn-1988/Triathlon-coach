@@ -2,23 +2,30 @@
 import datetime as dt
 import json
 import os
+from zoneinfo import ZoneInfo
 
 HEALTH = ("sleepSecs", "sleepScore", "hrv", "restingHR")
 
 PAGE = """<!doctype html><html lang="nl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Triatlon-dashboard</title>
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--tx:#1b1f24;--mut:#6b7280;--line:#e5e7eb}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#181e26;--tx:#e8ecf1;--mut:#97a1ad;--line:#2a323d}}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif;padding:12px;max-width:560px;margin:auto}
-h1{font-size:20px;margin:6px 4px}h2{font-size:15px;margin:0 0 8px}.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
-.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.kpi b{display:block;font-size:22px}
-.mut,.ax{color:var(--mut);fill:var(--mut);font-size:11px}svg{width:100%;height:auto}.lg{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+:root{--bg:#eef2f1;--card:#fff;--tx:#10262e;--mut:#57707a;--line:#d8e1e0;--sea:#0b4f5c;--buoy:#ff6a2b}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#081a20;--card:#102830;--tx:#e6f0ef;--mut:#8fa9ae;--line:#224049;--sea:#0d3b46}}
+body{background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif;max-width:560px;margin:auto;padding:12px 12px 84px}
+h2{font-size:15px;margin:0 0 8px}.card{background:var(--card);border-radius:12px;padding:14px;margin:10px 0}
+.hero{background:var(--sea);color:#fff;border-radius:18px;padding:18px}.hero b{font:700 76px/1 "Roboto Condensed",sans-serif-condensed,sans-serif}
+.course{position:relative;height:18px;margin:14px 6px 8px;border-bottom:2px dashed #ffffff66}.course i{position:absolute;bottom:-7px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff}.course i.A{background:var(--buoy);width:18px;height:18px;bottom:-10px;margin-left:-9px}
+.hero div.r{display:flex;justify-content:space-between;font-size:13px;padding-top:4px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;max-width:140px;border:0;background:none;color:var(--mut);font:inherit;padding:14px 0}nav button.on{color:var(--tx);font-weight:700;box-shadow:inset 0 3px var(--buoy)}
+section{display:none}section.on{display:block}
+label{display:flex;gap:10px;align-items:center;padding:8px 0}input[type=checkbox]{width:22px;height:22px;accent-color:var(--buoy)}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.kpi b{display:block;font-size:24px}
+.mut,.ax{color:var(--mut);fill:var(--mut);font-size:11px}svg{width:100%;height:auto}.lg{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut)}
 .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
-.row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.row:first-of-type{border:0}
+.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.row:first-of-type{border:0}
 .tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line)}
-</style></head><body><h1>Triatlon-dashboard</h1><div class="mut" id="upd" style="margin:0 4px 6px"></div>
-<div id="app"></div>
+</style></head><body><div id="app"></div><div class="mut" id="upd"></div><nav id="nav"></nav>
 <script>
 const D=__DATA__;
 const C={Swim:'#2e86de',Ride:'#e67e22',Run:'#27ae60'},L={Swim:'Zwemmen',Ride:'Fietsen',Run:'Lopen'};
@@ -74,7 +81,18 @@ if(D.health){const w=D.wellness;
 const row=(e,t)=>`<div class="row"><span>${e.cat?`<i style="color:${CC[e.cat]};font-style:normal">●</i> `:''}${esc(e.date.slice(5))} · ${esc(e.name)}${e.why?`<br><small class="mut">${esc(e.why)}</small>`:''}</span><span class="mut">${fmt(e[t])}</span></div>`;
 out.push(card('Komende trainingen',D.events.map(e=>row(e,'time')).join('')||'<p class="mut">Niets gepland.</p>'));
 out.push(card('Recent gedaan',D.activities.slice(-8).reverse().map(a=>row(a,'time')).join('')||'<p class="mut">Nog niets.</p>'));
-document.getElementById('app').innerHTML=out.join('');document.getElementById('upd').textContent='Bijgewerkt '+D.updated;
+const HABITS=['Mobiliteit 10 min','Genoeg gedronken','Op tijd naar bed'];
+let hb={};try{hb=JSON.parse(localStorage.getItem('habits'))||{}}catch(e){}
+const hero=goal?`<div class="hero">${esc(goal.name)}<br><b>${days(goal)}</b> dagen<div class="course">${rs.map(r=>`<i class="${esc(r.priority)}" style="left:${Math.min(100,days(r)/Math.max(days(rs[rs.length-1]),1)*100)}%"></i>`).join('')}</div>${rs.map(r=>`<div class="r"><span>${esc(r.name)}</span><span>${r.date.slice(8)}/${r.date.slice(5,7)}</span></div>`).join('')}</div>`:'';
+const habits=card('Gewoontes vandaag',HABITS.map((h,i)=>`<label><input type="checkbox" data-i="${i}" ${(hb[today]||[]).includes(i)?'checked':''}>${h}</label>`).join(''));
+const pick=(...t)=>out.filter(c=>t.some(x=>c.includes('<h2>'+x))).join('');
+const tabs=[['Vandaag',hero+pick('Status','Herstel')+card('Volgende training',D.events.slice(0,1).map(e=>row(e,'time')).join('')||'<p class="mut">Niets gepland.</p>')+habits],['Plan',pick('Komende')],['Belasting',pick('Acute','Belastingsfocus','Fitheid','Slaap','HRV')],['Gedaan',pick('Uren','Recent')]];
+const app=document.getElementById('app'),nav=document.getElementById('nav');
+app.innerHTML=tabs.map(t=>`<section>${t[1]}</section>`).join('');nav.innerHTML=tabs.map(t=>`<button>${t[0]}</button>`).join('');
+const show=n=>{[...app.children].forEach((s,i)=>s.className=i===n?'on':'');[...nav.children].forEach((b,i)=>b.className=i===n?'on':'');scrollTo(0,0)};
+[...nav.children].forEach((b,i)=>b.onclick=()=>show(i));show(0);
+app.onchange=e=>{const i=+e.target.dataset.i,s=new Set(hb[today]||[]);e.target.checked?s.add(i):s.delete(i);hb[today]=[...s];try{localStorage.setItem('habits',JSON.stringify(hb))}catch(x){}};
+document.getElementById('upd').textContent='Bijgewerkt '+D.updated;
 </script></body></html>"""
 
 
@@ -122,7 +140,7 @@ def build(client, cfg, today, ready, out, why=None):
     ebikes = [n.lower() for n in cfg.get("dashboard", {}).get("ebike_names", ["e-bik", "ebike"])]
     data = {
         "today": today.isoformat(),
-        "updated": dt.datetime.now().strftime("%d/%m %H:%M"),
+        "updated": dt.datetime.now(ZoneInfo("Europe/Brussels")).strftime("%d/%m %H:%M"),
         "health": show_health,
         "readiness": {"level": ready[0], "reasons": ready[1]} if show_health else None,
         "races": [dict(name=r["name"], date=r["date"], priority=r.get("priority", "C")) for r in cfg.get("races", [])],
