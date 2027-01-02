@@ -56,4 +56,5 @@ kind = "long"
 minutes = 80
 
 [dashboard]
-include_health = false
+include_health = true
+hide_places = []   # vul plaatsnamen in om ze te verbergen

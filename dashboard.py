@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import os
+import re
 from zoneinfo import ZoneInfo
 
 HEALTH = ("sleepSecs", "sleepScore", "hrv", "restingHR")
@@ -123,6 +124,14 @@ def zone_split(a):
     return [1, 0, 0] if v < 75 else [0, 1, 0] if v < 105 else [0, 0, 1]
 
 
+def strip_places(name, places):
+    """Haalt plaatsnamen (en een los koppelteken) uit een activiteitsnaam."""
+    name = name or ""
+    for place in places:
+        name = re.sub(re.escape(place), "", name, flags=re.I)
+    return name.strip(" -") or "Training"
+
+
 def build(client, cfg, today, ready, out, why=None):
     old = (today - dt.timedelta(days=90)).isoformat()
     show_health = cfg.get("dashboard", {}).get("include_health", False)
@@ -138,6 +147,7 @@ def build(client, cfg, today, ready, out, why=None):
     hide = [h.lower() for h in cfg.get("dashboard", {}).get("hide_names", [])]
     acts = [a for a in acts if not any(h in (a.get("name") or "").lower() for h in hide)]
     ebikes = [n.lower() for n in cfg.get("dashboard", {}).get("ebike_names", ["e-bik", "ebike"])]
+    places = cfg.get("dashboard", {}).get("hide_places", [])
     data = {
         "today": today.isoformat(),
         "updated": dt.datetime.now(ZoneInfo("Europe/Brussels")).strftime("%d/%m %H:%M"),
@@ -146,12 +156,12 @@ def build(client, cfg, today, ready, out, why=None):
         "races": [dict(name=r["name"], date=r["date"], priority=r.get("priority", "C")) for r in cfg.get("races", [])],
         "wellness": [{k: w.get(k) for k in keep} for w in wl],
         "activities": [
-            {"date": a["start_date_local"][:10], "type": a.get("type"), "cat": category(a, ebikes), "name": a.get("name", ""), "time": a.get("moving_time") or 0,
+            {"date": a["start_date_local"][:10], "type": a.get("type"), "cat": category(a, ebikes), "name": strip_places(a.get("name"), places), "time": a.get("moving_time") or 0,
              "zl": [round((a.get("icu_training_load") or 0) * p, 1) for p in zone_split(a)]}
             for a in acts
         ],
         "events": [
-            {"date": e["start_date_local"][:10], "name": e.get("name", ""), "time": e.get("moving_time") or 0,
+            {"date": e["start_date_local"][:10], "name": strip_places(e.get("name"), places), "time": e.get("moving_time") or 0,
              "why": (why or {}).get(e.get("external_id"), "")}
             for e in sorted(evs, key=lambda e: e["start_date_local"])
         ],
